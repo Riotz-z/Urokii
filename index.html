@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" id="meta-theme" content="#f4f6f9">
+<title>Моё расписание</title>
+<link rel="manifest" id="manifest-placeholder">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--text:#1e293b;--sub:#64748b;--abg:#eff6ff;--atxt:#2563eb;--sh:rgba(0,0,0,.04);--brd:#e2e8f0}
+body.dark{--bg:#0f172a;--card:#1e293b;--text:#f8fafc;--sub:#94a3b8;--abg:#1e3a8a;--atxt:#60a5fa;--sh:rgba(0,0,0,.25);--brd:#334155}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:20px;display:flex;justify-content:center;min-height:100vh;transition:.25s;overflow-x:hidden}
+.container{width:100%;max-width:450px;display:flex;flex-direction:column}
+.top-bar{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.top-actions{display:flex;gap:8px}
+.subtitle{font-size:13px;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.title{font-size:28px;font-weight:800;margin:4px 0 0}
+.icon-btn{background:var(--card);color:var(--text);border:none;width:42px;height:42px;border-radius:12px;font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px var(--sh);cursor:pointer}
+.icon-btn.active{background:var(--abg);color:var(--atxt)}
+.nav-bar{display:flex;justify-content:space-between;margin-bottom:16px;gap:8px}
+.nav-btn{background:var(--card);color:var(--text);border:none;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 2px 6px var(--sh);cursor:pointer}
+.nav-btn:active,.icon-btn:active{transform:scale(.95)}
+#lessons-wrapper{flex-grow:1;transition:.2s}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px var(--sh);display:flex;align-items:center}
+.num{background:var(--abg);color:var(--atxt);font-weight:700;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-right:14px;flex-shrink:0}
+.subject{font-size:17px;font-weight:600}
+.time{font-size:13px;color:var(--sub);margin-top:2px}
+.weekend{background:var(--card);border-radius:16px;padding:40px 20px;text-align:center;font-size:18px;font-weight:600;color:var(--sub);box-shadow:0 2px 8px var(--sh)}
+#notes-view{display:none;flex-direction:column;flex-grow:1}
+.notes-area{width:100%;flex-grow:1;min-height:320px;background:var(--card);color:var(--text);border:1px solid var(--brd);border-radius:16px;padding:16px;font-family:inherit;font-size:16px;line-height:1.5;resize:none;outline:none;box-shadow:0 2px 8px var(--sh)}
+.notes-status{font-size:12px;color:var(--sub);text-align:right;margin-top:8px}
+.hint{text-align:center;font-size:12px;color:var(--sub);margin-top:16px;opacity:.7}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="top-bar">
+    <div>
+      <div class="subtitle" id="label">Загрузка...</div>
+      <h1 class="title" id="day-name"></h1>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="notes-toggle">📝</button>
+      <button class="icon-btn" id="theme-toggle">🌙</button>
+    </div>
+  </div>
+  <div id="schedule-view">
+    <div class="nav-bar">
+      <button class="nav-btn" onclick="changeDay(-1)">← Назад</button>
+      <button class="nav-btn" onclick="resetDay()">Актуальное</button>
+      <button class="nav-btn" onclick="changeDay(1)">Вперёд →</button>
+    </div>
+    <div id="lessons-wrapper"><div id="lessons-list"></div></div>
+    <div class="hint">Свайпайте влево или вправо для смены дня</div>
+  </div>
+  <div id="notes-view">
+    <textarea class="notes-area" id="notes-input" placeholder="Запишите сюда домашнее задание или важные дела..."></textarea>
+    <div class="notes-status" id="notes-status">Сохранено в памяти телефона</div>
+  </div>
+</div>
+<script>
+const manifest={name:"Моё расписание",short_name:"Расписание",start_url:location.href,display:"standalone",background_color:"#f4f6f9",theme_color:"#f4f6f9",icons:[{src:"data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232563eb'/><text x='50' y='68' font-size='55' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>Р</text></svg>",sizes:"512x512",type:"image/svg+xml"}]};
+document.querySelector('#manifest-placeholder').setAttribute('href',URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/json'})));
+
+const bells={1:"8:00–8:40",2:"8:50–9:30",3:"9:50–10:30",4:"10:50–11:30",5:"11:40–12:20",6:"12:30–13:10",7:"13:20–14:00"};
+const schedule={
+  1:{day:"Понедельник",list:[[2,"Математика"],[3,"Английский язык"],[4,"География"],[5,"Русский язык"],[6,"Литература"],[7,"Математика"]]},
+  2:{day:"Вторник",list:[[1,"Биология"],[2,"Музыка"],[3,"География"],[4,"Математика"],[5,"Физика"],[6,"История"],[7,"Русский язык"]]},
+  3:{day:"Среда",list:[[1,"Биология"],[2,"Труд"],[3,"Математика"],[4,"Английский язык"],[5,"Русский язык"],[6,"Физическая культура (С)"],[7,"Информатика"]]},
+  4:{day:"Четверг",list:[[2,"Физическая культура"],[3,"Русский язык"],[4,"Математика"],[5,"Литература"],[6,"Труд"],[7,"История"]]},
+  5:{day:"Пятница",list:[[1,"Физическая культура"],[2,"Русский язык"],[3,"ИЗО"],[4,"Физика"],[5,"История"],[6,"Математика"]]},
+  6:{day:"Суббота",list:[]},
+  0:{day:"Воскресенье",list:[]}
+};
+
+const themeBtn=document.getElementById("theme-toggle"),metaTheme=document.getElementById("meta-theme");
+function applyTheme(dark){
+  document.body.classList.toggle("dark",dark);
+  themeBtn.innerText=dark?"☀️":"🌙";
+  metaTheme.setAttribute("content",dark?"#0f172a":"#f4f6f9");
+  localStorage.setItem("darkTheme",dark?"1":"0");
+}
+themeBtn.onclick=()=>applyTheme(!document.body.classList.contains("dark"));
+if(localStorage.getItem("darkTheme")==="1")applyTheme(true);
+
+const notesBtn=document.getElementById("notes-toggle"),schedView=document.getElementById("schedule-view"),notesView=document.getElementById("notes-view"),notesIn=document.getElementById("notes-input"),notesSt=document.getElementById("notes-status");
+let isNotes=false;
+notesIn.value=localStorage.getItem("userNotes")||"";
+notesIn.oninput=()=>{localStorage.setItem("userNotes",notesIn.value);notesSt.innerText="Сохранено ✓";};
+notesBtn.onclick=()=>{
+  isNotes=!isNotes;
+  schedView.style.display=isNotes?"none":"block";
+  notesView.style.display=isNotes?"flex":"none";
+  notesBtn.classList.toggle("active",isNotes);
+  notesBtn.innerText=isNotes?"📅":"📝";
+  if(isNotes){
+    document.getElementById("label").innerText="Личный блокнот";
+    document.getElementById("day-name").innerText="Заметки";
+  }else render(0);
+};
+
+let offset=0;
+function render(dir=0){
+  if(isNotes)return;
+  const now=new Date(),today=now.getDay(),base=now.getHours()>=14?1:0;
+  const target=(today+base+offset+700)%7,data=schedule[target],diff=(target-today+7)%7;
+  document.getElementById("label").innerText=diff===0?"Расписание на сегодня":diff===1?"Расписание на завтра":diff===6?"Расписание на вчера":"День недели";
+  document.getElementById("day-name").innerText=data.day;
+  const wrap=document.getElementById("lessons-wrapper"),listEl=document.getElementById("lessons-list");
+  if(dir!==0){
+    wrap.style.opacity="0.4";wrap.style.transform=`translateX(${dir*-15}px)`;
+    setTimeout(()=>{wrap.style.opacity="1";wrap.style.transform="translateX(0)";},120);
+  }
+  listEl.innerHTML=data.list.length?data.list.map(l=>`<div class="card"><div class="num">${l[0]}</div><div><div class="subject">${l[1]}</div><div class="time">${bells[l[0]]}</div></div></div>`).join(""):`<div class="weekend">Уроков нет — выходной! 🎉</div>`;
+}
+function changeDay(s){offset+=s;render(s);}
+function resetDay(){offset=0;render(0);}
+
+let sx=0,sy=0;
+document.addEventListener("touchstart",e=>{sx=e.changedTouches[0].screenX;sy=e.changedTouches[0].screenY;},{passive:true});
+document.addEventListener("touchend",e=>{
+  if(isNotes)return;
+  const dx=e.changedTouches[0].screenX-sx,dy=e.changedTouches[0].screenY-sy;
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))changeDay(dx<0?1:-1);
+},{passive:true});
+
+render();
+</script>
+</body>
+</html>
